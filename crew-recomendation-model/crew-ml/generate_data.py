@@ -19,11 +19,11 @@ roster = pd.DataFrame({
     "qualification": quals,
     "crew_type": [QUALIFICATIONS[q] for q in quals],
     "experience_years": experience,
-    # flight hours grow with experience (~350-650 h per year)
+    
     "flight_hours": (experience * rng.uniform(350, 650, N_CREW)).astype(int),
 })
 
-# ---- 2. Flights: sample candidates, add per-flight state, simulate the dispatcher ----
+
 frames = []
 for flight_id in range(1, N_FLIGHTS + 1):
     flight_type = rng.choice(["Domestic", "International"], p=[0.6, 0.4])

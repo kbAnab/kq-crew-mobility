@@ -33,9 +33,8 @@ recommender = CrewRecommender()
 ALLOWED_ROLES = {"CREW_CONTROLLER", "MANAGER", "ADMIN"}
 
 
-# ---------------------------------------
 # REQUEST MODELS
-# ---------------------------------------
+
 
 class CrewMember(BaseModel):
     crew_id: str
@@ -75,9 +74,9 @@ class InstallationRequest(BaseModel):
     installation_id: str = Field(min_length=10, max_length=256)
 
 
-# ---------------------------------------
+
 # AUTHENTICATION AND AUTHORIZATION
-# ---------------------------------------
+
 
 def verify_active_user(authorization: str = Header(...)) -> str:
     authorization = authorization.strip()
@@ -90,7 +89,7 @@ def verify_active_user(authorization: str = Header(...)) -> str:
     try:
         uid = auth.verify_id_token(token)["uid"]
     except Exception as error:
-        # Record the SDK error class for diagnosis, but never log the bearer token.
+        # Record the SDK error class for diagnosis
         log.warning("Firebase ID token verification failed (%s)", type(error).__name__)
         raise HTTPException(status_code=401, detail="Invalid or expired Firebase token")
 
@@ -183,7 +182,7 @@ def _policy_for_flight(db, flight: dict, transaction=None) -> dict:
         }[field]) if isinstance(stored, dict) else None
         if not isinstance(value, (int, float)) or value < 0:
             value = default
-        # Admin-configured policies can tighten the model's baseline, never loosen it.
+        
         if field == "max_duty_hours":
             values[field] = min(value, default)
         elif field in {"min_rest_hours", "min_experience_years"}:

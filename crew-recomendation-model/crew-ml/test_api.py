@@ -5,7 +5,6 @@ EAT = timezone(timedelta(hours=3))
 
 
 def at(day_offset: int, hhmm: str) -> datetime:
-    """Local (EAT) datetime for today + day_offset at HH:MM."""
     today = datetime.now(EAT).date() + timedelta(days=day_offset)
     h, m = map(int, hhmm.split(":"))
     return datetime.combine(today, time(h, m), tzinfo=EAT)
@@ -191,7 +190,7 @@ def main():
         for doc_id, data in docs.items():
             batch.set(db.collection(path).document(doc_id), data)
             count += 1
-            if count % 400 == 0:                   # a batch holds at most 500 writes
+            if count % 400 == 0:                 
                 batch.commit()
                 batch = db.batch()
     batch.commit()

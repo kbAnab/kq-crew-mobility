@@ -15,11 +15,7 @@ def get_flight(db, flight_id: str) -> Optional[dict]:
 
 
 def get_candidates(db, qualification: str) -> list[dict]:
-    """
-    crew/{crewId}: name, qualification, crewType, experienceYears, flightHours,
-    dutyHours, restHours, available, active.
-    Only active crew with the required qualification are returned.
-    """
+    
     pending_ids = set()
     for request in db.collection("assignments").where(
         filter=FieldFilter("status", "==", "pending")
