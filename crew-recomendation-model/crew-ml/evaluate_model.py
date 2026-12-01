@@ -1,9 +1,3 @@
-"""Evaluate the saved crew model on held-out flights and plot binary metrics.
-
-Run from any working directory with: python evaluate_model.py
-The evaluation uses the same deterministic, flight-grouped split as train_model.py.
-"""
-
 import json
 import os
 from pathlib import Path
@@ -73,7 +67,7 @@ def main() -> None:
         raise ValueError("The held-out flight split must contain both target classes.")
 
     model = joblib.load(MODEL_PATH)
-    # Keep inference reliable on constrained hosts; this does not alter predictions.
+   
     if hasattr(model, "set_params"):
         model.set_params(model__n_jobs=1)
 

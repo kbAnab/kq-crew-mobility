@@ -1,9 +1,9 @@
 {
-  "accuracy": 0.8971300782705927,
-  "precision": 0.7944862155388471,
+  "accuracy": 0.8926574729780097,
+  "precision": 0.7712895377128953,
   "recall": 0.6203522504892368,
-  "f1_score": 0.6967032967032967,
-  "roc_auc": 0.9250800978833976,
+  "f1_score": 0.6876355748373102,
+  "roc_auc": 0.9224775924143971,
   "decision_threshold": 0.5,
   "test_rows": 2683,
   "test_flights": 200,
@@ -16,16 +16,16 @@
     ],
     "rows_actual_columns_predicted": [
       [
-        2090,
-        82
+        2078,
+        94
       ],
       [
         194,
         317
       ]
     ],
-    "true_negative": 2090,
-    "false_positive": 82,
+    "true_negative": 2078,
+    "false_positive": 94,
     "false_negative": 194,
     "true_positive": 317
   },
