@@ -9,6 +9,7 @@ os.environ.setdefault("MPLCONFIGDIR", str(REPORT_DIR / ".matplotlib"))
 
 import joblib
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -51,7 +52,7 @@ def main() -> None:
         raise FileNotFoundError(f"Trained model not found: {MODEL_PATH}")
 
     data = pd.read_csv(DATA_PATH)
-    required = set(FEATURES + ["eligible", "assigned", "flight_id"])
+    required = set(FEATURES + ["eligible", "assigned", "flight_id", "slots"])
     missing = required - set(data.columns)
     if missing:
         raise ValueError(f"Dataset is missing required columns: {sorted(missing)}")
@@ -76,6 +77,65 @@ def main() -> None:
     actual = test["assigned"].astype(int)
     matrix = confusion_matrix(actual, predictions, labels=[0, 1])
 
+    test_with_scores = test.assign(prediction=probabilities)
+    top_k_precision = []
+    top_k_baseline = []
+    rankable_flight_rows = []
+    for _, flight in test_with_scores.groupby("flight_id"):
+        slots = int(flight["slots"].iloc[0])
+        if slots < 1 or len(flight) <= slots:
+            continue
+        selected = flight.nlargest(slots, "prediction")
+        agreement = float(selected["assigned"].mean())
+        random_picking = slots / len(flight)
+        top_k_precision.append(agreement)
+        top_k_baseline.append(random_picking)
+        rankable_flight_rows.append({
+            "required_qualification": str(flight["required_qualification"].iloc[0]),
+            "flight_type": str(flight["flight_type"].iloc[0]),
+            "top_k_agreement": agreement,
+            "random_picking": random_picking,
+        })
+
+    rankable_flights = pd.DataFrame(rankable_flight_rows)
+    top_k_by_subgroup = []
+    subgroup_specs = [
+        ("required_qualification", "Cabin Crew"),
+        ("required_qualification", "Captain"),
+        ("required_qualification", "First Officer"),
+        ("flight_type", "Domestic"),
+        ("flight_type", "International"),
+    ]
+    for column, subgroup in subgroup_specs:
+        rows = rankable_flights[rankable_flights[column] == subgroup]
+        if rows.empty:
+            continue
+        top_k_by_subgroup.append({
+            "subgroup": subgroup,
+            "rankable_flights": int(len(rows)),
+            "top_k_agreement": float(rows["top_k_agreement"].mean()),
+            "random_picking": float(rows["random_picking"].mean()),
+        })
+
+    top_k_metrics = {
+        "selection_rule": "Top k is the number of required crew slots for each flight.",
+        "metric": "Macro-average of assigned crew within each flight's top-k recommendations.",
+        "flights_evaluated": len(top_k_precision),
+        "mean_precision_at_slots": float(np.mean(top_k_precision)) if top_k_precision else 0.0,
+        "random_slot_ratio_baseline": float(np.mean(top_k_baseline)) if top_k_baseline else 0.0,
+    }
+
+    if not hasattr(model, "named_steps") or "prep" not in model.named_steps or "model" not in model.named_steps:
+        raise ValueError("Saved model must be the trained preprocessing and classifier pipeline.")
+    feature_names = model.named_steps["prep"].get_feature_names_out()
+    feature_values = model.named_steps["model"].feature_importances_
+    importance_order = np.argsort(feature_values)[::-1]
+    feature_importances = [
+        {"feature": str(feature_names[index]), "importance": float(feature_values[index])}
+        for index in importance_order
+    ]
+    top_feature_importances = feature_importances[:12]
+
     metrics = {
         "accuracy": float(accuracy_score(actual, predictions)),
         "precision": float(precision_score(actual, predictions, zero_division=0)),
@@ -95,6 +155,9 @@ def main() -> None:
             "false_negative": int(matrix[1, 0]),
             "true_positive": int(matrix[1, 1]),
         },
+        "top_k": top_k_metrics,
+        "top_k_by_subgroup": top_k_by_subgroup,
+        "feature_importances": feature_importances,
         "dataset": str(DATA_PATH.relative_to(PROJECT_DIR)),
         "model": str(MODEL_PATH.relative_to(PROJECT_DIR)),
         "evaluation_note": "Metrics use the synthetic labelled dataset and a held-out flight-group split; they are not operational validation.",
@@ -130,6 +193,8 @@ def main() -> None:
     metrics_path = REPORT_DIR / "model_metrics.json"
     chart_path = REPORT_DIR / "model_metrics.png"
     confusion_path = REPORT_DIR / "confusion_matrix.png"
+    top_k_path = REPORT_DIR / "top_k_metrics.png"
+    feature_importance_path = REPORT_DIR / "feature_importance.png"
     distribution_path = REPORT_DIR / "dataset_distribution.png"
     distribution_json_path = REPORT_DIR / "dataset_distribution.json"
     metrics["dataset_distribution"] = dataset_distribution
@@ -198,6 +263,58 @@ def main() -> None:
     figure.savefig(confusion_path, dpi=180, bbox_inches="tight")
     plt.close(figure)
 
+    figure, axis = plt.subplots(figsize=(7.5, 5.0))
+    top_k_names = ["Precision@slots", "Random slot-ratio baseline"]
+    top_k_values = [
+        top_k_metrics["mean_precision_at_slots"],
+        top_k_metrics["random_slot_ratio_baseline"],
+    ]
+    bars = axis.bar(top_k_names, top_k_values, color=["#006B54", "#9CCFC1"], width=0.58)
+    axis.set_ylim(0, 1.0)
+    axis.set_ylabel("Mean share assigned")
+    axis.set_title("Held-out Top-k Crew Allocation")
+    axis.set_axisbelow(True)
+    axis.grid(axis="y", linestyle="--", alpha=0.3)
+    axis.spines["top"].set_visible(False)
+    axis.spines["right"].set_visible(False)
+    axis.tick_params(axis="x", rotation=10)
+    for bar, value in zip(bars, top_k_values):
+        axis.text(bar.get_x() + bar.get_width() / 2, value + 0.02, f"{value:.1%}", ha="center", va="bottom")
+    figure.text(
+        0.5,
+        0.015,
+        f"{top_k_metrics['flights_evaluated']} held-out flights · k equals required slots · synthetic data",
+        ha="center",
+        fontsize=8,
+        color="#555555",
+    )
+    figure.tight_layout(rect=(0, 0.06, 1, 1))
+    figure.savefig(top_k_path, dpi=180, bbox_inches="tight")
+    plt.close(figure)
+
+    importance_frame = pd.DataFrame(top_feature_importances).sort_values("importance")
+    display_names = importance_frame["feature"].str.replace(r"^(cat|num)__", "", regex=True)
+    figure, axis = plt.subplots(figsize=(9.0, 6.0))
+    bars = axis.barh(display_names, importance_frame["importance"], color="#16856E")
+    axis.set_xlabel("Random Forest feature importance")
+    axis.set_title("Top Model Feature Importances")
+    axis.grid(axis="x", linestyle="--", alpha=0.3)
+    axis.set_axisbelow(True)
+    axis.spines["top"].set_visible(False)
+    axis.spines["right"].set_visible(False)
+    axis.bar_label(bars, fmt="%.3f", padding=3, fontsize=8)
+    figure.text(
+        0.5,
+        0.015,
+        "Relative contribution to tree splits; not causal or a measure of regulatory importance · synthetic data",
+        ha="center",
+        fontsize=8,
+        color="#555555",
+    )
+    figure.tight_layout(rect=(0, 0.06, 1, 1))
+    figure.savefig(feature_importance_path, dpi=180, bbox_inches="tight")
+    plt.close(figure)
+
     figure, axes = plt.subplots(4, 2, figsize=(12, 15))
     categorical_plots = [
         (axes[0, 0], data["eligible"].map({0: "Ineligible", 1: "Eligible"}).fillna("Unknown"), "Eligibility — all rows"),
@@ -244,8 +361,25 @@ def main() -> None:
     for name in ("accuracy", "precision", "recall", "f1_score", "roc_auc"):
         print(f"{name.replace('_', ' ').title():<10}: {metrics[name]:.4f}")
     print(f"Test rows: {metrics['test_rows']:,} across {metrics['test_flights']:,} flights")
+    print(
+        f"Precision@slots: {top_k_metrics['mean_precision_at_slots']:.1%} "
+        f"(random slot-ratio baseline: {top_k_metrics['random_slot_ratio_baseline']:.1%}; "
+        f"{top_k_metrics['flights_evaluated']} flights)"
+    )
+    print("Top-k agreement on held-out flights by subgroup")
+    print(f"{'Subgroup':<18} {'Rankable flights':>16} {'Top-k agreement':>17} {'Random picking':>16}")
+    for row in top_k_by_subgroup:
+        print(
+            f"{row['subgroup']:<18} {row['rankable_flights']:>16} "
+            f"{row['top_k_agreement']:>16.1%} {row['random_picking']:>15.1%}"
+        )
+    print("Top feature importances:")
+    for item in top_feature_importances:
+        print(f"  {item['feature']}: {item['importance']:.4f}")
     print(f"Chart: {chart_path}")
     print(f"Confusion matrix: {confusion_path}")
+    print(f"Top-k metrics: {top_k_path}")
+    print(f"Feature importance: {feature_importance_path}")
     print(f"Dataset distribution: {distribution_path}")
     print(f"Distribution data: {distribution_json_path}")
     print(f"Metrics: {metrics_path}")

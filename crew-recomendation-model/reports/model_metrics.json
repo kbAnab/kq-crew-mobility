@@ -29,6 +29,107 @@
     "false_negative": 194,
     "true_positive": 317
   },
+  "top_k": {
+    "selection_rule": "Top k is the number of required crew slots for each flight.",
+    "metric": "Macro-average of assigned crew within each flight's top-k recommendations.",
+    "flights_evaluated": 199,
+    "mean_precision_at_slots": 0.6067839195979899,
+    "random_slot_ratio_baseline": 0.21104941116597523
+  },
+  "top_k_by_subgroup": [
+    {
+      "subgroup": "Cabin Crew",
+      "rankable_flights": 103,
+      "top_k_agreement": 0.7936893203883495,
+      "random_picking": 0.3299108861854962
+    },
+    {
+      "subgroup": "Captain",
+      "rankable_flights": 45,
+      "top_k_agreement": 0.37777777777777777,
+      "random_picking": 0.07928389826738641
+    },
+    {
+      "subgroup": "First Officer",
+      "rankable_flights": 51,
+      "top_k_agreement": 0.43137254901960786,
+      "random_picking": 0.08725953182138402
+    },
+    {
+      "subgroup": "Domestic",
+      "rankable_flights": 126,
+      "top_k_agreement": 0.5634920634920635,
+      "random_picking": 0.16317092069628783
+    },
+    {
+      "subgroup": "International",
+      "rankable_flights": 73,
+      "top_k_agreement": 0.6815068493150684,
+      "random_picking": 0.29368899745612076
+    }
+  ],
+  "feature_importances": [
+    {
+      "feature": "num__experience_years",
+      "importance": 0.34041787519342476
+    },
+    {
+      "feature": "num__duty_hours",
+      "importance": 0.2567262507287403
+    },
+    {
+      "feature": "num__flight_hours",
+      "importance": 0.07861534706094343
+    },
+    {
+      "feature": "num__rest_hours",
+      "importance": 0.06080737529463854
+    },
+    {
+      "feature": "cat__qualification_Cabin Crew",
+      "importance": 0.04546925486019445
+    },
+    {
+      "feature": "cat__crew_type_Pilot",
+      "importance": 0.04413782507212562
+    },
+    {
+      "feature": "cat__crew_type_Cabin Crew",
+      "importance": 0.03796285514200959
+    },
+    {
+      "feature": "cat__required_qualification_Captain",
+      "importance": 0.03781481642749715
+    },
+    {
+      "feature": "cat__qualification_Captain",
+      "importance": 0.03280837524286922
+    },
+    {
+      "feature": "cat__required_qualification_Cabin Crew",
+      "importance": 0.028500089590819747
+    },
+    {
+      "feature": "cat__flight_type_Domestic",
+      "importance": 0.018144659388771085
+    },
+    {
+      "feature": "cat__flight_type_International",
+      "importance": 0.01618373857954355
+    },
+    {
+      "feature": "cat__qualification_First Officer",
+      "importance": 0.0013487458675601096
+    },
+    {
+      "feature": "cat__required_qualification_First Officer",
+      "importance": 0.0010627915508625147
+    },
+    {
+      "feature": "num__availability",
+      "importance": 0.0
+    }
+  ],
   "dataset": "data\\crew_assignments.csv",
   "model": "models\\crew_recommender.pkl",
   "evaluation_note": "Metrics use the synthetic labelled dataset and a held-out flight-group split; they are not operational validation.",
